@@ -62,7 +62,8 @@ describe('BasicInfoComponent', () => {
       mockFormBuilder as FormBuilder,
       mockMatSnackBar,
       mockEventSvc,
-      mockLoaderService
+      mockLoaderService,
+      { orgReadData: {} } as any
     )
   })
 
@@ -226,6 +227,11 @@ describe('BasicInfoComponent', () => {
       // Verify
       expect(mockLoaderService.changeLoaderState).toHaveBeenCalledWith(true)
       expect(mockEventSvc.createEvent).toHaveBeenCalled()
+      expect(mockEventSvc.createEvent).toHaveBeenCalledWith(expect.objectContaining({
+        request: expect.objectContaining({
+          event: expect.objectContaining({ certificateRequired: 'Yes' })
+        })
+      }))
       expect(openSnackBarSpy).toHaveBeenCalledWith('Event created successfully')
       expect(mockDialogRef.close).toHaveBeenCalledWith('event-id')
       expect(mockLoaderService.changeLoaderState).toHaveBeenCalledWith(false)
