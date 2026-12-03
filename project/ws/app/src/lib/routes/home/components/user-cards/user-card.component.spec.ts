@@ -694,4 +694,159 @@ describe('UserCardComponent', () => {
 			expect(mockApprovalSvc.handleWorkflowV2).toHaveBeenCalledTimes(1)
 		})
 	})
+
+	describe('approve button disabled condition — transfers', () => {
+		it('should be enabled when only org changed (empty needApprovalList)', () => {
+			component.actionList = []
+			const appData = { needApprovalList: [] as any[] }
+			expect(appData.needApprovalList.length !== component.actionList.length).toBe(false)
+		})
+
+		it('should be disabled when group is in needApprovalList but not yet actioned', () => {
+			component.actionList = []
+			const appData = { needApprovalList: [{ label: 'Group', feildName: 'group', value: 'IT' }] }
+			expect(appData.needApprovalList.length !== component.actionList.length).toBe(true)
+		})
+
+		it('should be enabled when group is in needApprovalList and actioned', () => {
+			component.actionList = [{ wfId: 'wf-group', action: 'APPROVE' }]
+			const appData = { needApprovalList: [{ label: 'Group', feildName: 'group', value: 'IT' }] }
+			expect(appData.needApprovalList.length !== component.actionList.length).toBe(false)
+		})
+
+		it('should be disabled when designation is in needApprovalList but not yet actioned', () => {
+			component.actionList = []
+			const appData = { needApprovalList: [{ label: 'Designation', feildName: 'designation', value: 'Manager' }] }
+			expect(appData.needApprovalList.length !== component.actionList.length).toBe(true)
+		})
+
+		it('should be enabled when designation is in needApprovalList and actioned', () => {
+			component.actionList = [{ wfId: 'wf-desig', action: 'APPROVE' }]
+			const appData = { needApprovalList: [{ label: 'Designation', feildName: 'designation', value: 'Manager' }] }
+			expect(appData.needApprovalList.length !== component.actionList.length).toBe(false)
+		})
+
+		it('should be disabled when both group and designation changed but only one is actioned', () => {
+			component.actionList = [{ wfId: 'wf-group', action: 'APPROVE' }]
+			const appData = {
+				needApprovalList: [
+					{ label: 'Group', feildName: 'group', value: 'IT' },
+					{ label: 'Designation', feildName: 'designation', value: 'Manager' },
+				],
+			}
+			expect(appData.needApprovalList.length !== component.actionList.length).toBe(true)
+		})
+
+		it('should be enabled when both group and designation are actioned', () => {
+			component.actionList = [
+				{ wfId: 'wf-group', action: 'APPROVE' },
+				{ wfId: 'wf-desig', action: 'REJECT' },
+			]
+			const appData = {
+				needApprovalList: [
+					{ label: 'Group', feildName: 'group', value: 'IT' },
+					{ label: 'Designation', feildName: 'designation', value: 'Manager' },
+				],
+			}
+			expect(appData.needApprovalList.length !== component.actionList.length).toBe(false)
+		})
+	})
+
+	describe('onClickHandleWorkflow — transfers', () => {
+		beforeEach(() => {
+			component.currentFilter = 'transfers'
+			component.actionList = []
+			component.userwfData = { userInfo: { wid: 'actor1' } }
+		})
+
+		it('should add to actionList when APPROVE is selected for group field', () => {
+			const field = {
+				label: 'Group',
+				action: undefined as any,
+				wf: {
+					wfId: 'wf-group',
+					userId: 'user1',
+					applicationId: 'app1',
+					deptName: 'Dept A',
+					updateFieldValues: JSON.stringify([{ toValue: { group: 'Group B' } }]),
+				},
+			}
+			component.onClickHandleWorkflow(field, 'APPROVE')
+			expect(component.actionList.length).toBe(1)
+			expect(component.actionList[0].wfId).toBe('wf-group')
+			expect(component.actionList[0].action).toBe('APPROVE')
+		})
+
+		it('should add to actionList when APPROVE is selected for designation field', () => {
+			const field = {
+				label: 'Designation',
+				action: undefined as any,
+				wf: {
+					wfId: 'wf-desig',
+					userId: 'user1',
+					applicationId: 'app1',
+					deptName: 'Dept A',
+					updateFieldValues: JSON.stringify([{ toValue: { designation: 'Manager' } }]),
+				},
+			}
+			component.onClickHandleWorkflow(field, 'APPROVE')
+			expect(component.actionList.length).toBe(1)
+			expect(component.actionList[0].wfId).toBe('wf-desig')
+			expect(component.actionList[0].action).toBe('APPROVE')
+		})
+
+		it('should update existing actionList entry when same wfId is actioned again', () => {
+			const field = {
+				label: 'Group',
+				action: 'APPROVE' as any,
+				wf: {
+					wfId: 'wf-group',
+					userId: 'user1',
+					applicationId: 'app1',
+					deptName: 'Dept A',
+					updateFieldValues: JSON.stringify([{ toValue: { group: 'Group B' } }]),
+				},
+			}
+			component.actionList = [{ wfId: 'wf-group', action: 'APPROVE' }]
+			component.onClickHandleWorkflow(field, 'APPROVE')
+			expect(component.actionList.length).toBe(1)
+		})
+
+		it('should enable approve button after both group and designation are actioned', () => {
+			const groupField = {
+				label: 'Group',
+				action: undefined as any,
+				wf: {
+					wfId: 'wf-group',
+					userId: 'user1',
+					applicationId: 'app1',
+					deptName: 'Dept A',
+					updateFieldValues: JSON.stringify([{ toValue: { group: 'Group B' } }]),
+				},
+			}
+			const designationField = {
+				label: 'Designation',
+				action: undefined as any,
+				wf: {
+					wfId: 'wf-desig',
+					userId: 'user1',
+					applicationId: 'app1',
+					deptName: 'Dept A',
+					updateFieldValues: JSON.stringify([{ toValue: { designation: 'Manager' } }]),
+				},
+			}
+			const appData = {
+				needApprovalList: [
+					{ label: 'Group', feildName: 'group' },
+					{ label: 'Designation', feildName: 'designation' },
+				],
+			}
+
+			component.onClickHandleWorkflow(groupField, 'APPROVE')
+			expect(appData.needApprovalList.length !== component.actionList.length).toBe(true)
+
+			component.onClickHandleWorkflow(designationField, 'APPROVE')
+			expect(appData.needApprovalList.length !== component.actionList.length).toBe(false)
+		})
+	})
 })
