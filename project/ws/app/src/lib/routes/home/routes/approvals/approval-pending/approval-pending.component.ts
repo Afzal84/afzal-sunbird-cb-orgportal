@@ -270,7 +270,7 @@ export class ApprovalPendingComponent implements OnInit, OnDestroy {
       const req = {
         serviceName: 'profile',
         applicationStatus: 'SEND_FOR_APPROVAL',
-        requestType: ['ORG_TRANSFER'],
+        requestType: ['ORG_TRANSFER', 'GROUP_CHANGE', 'DESIGNATION_CHANGE'],
         deptName: this.departName,
         query: this.searchfilterValue,
         offset: this.pageIndex,

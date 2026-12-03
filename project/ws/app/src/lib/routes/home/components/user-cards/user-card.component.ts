@@ -310,12 +310,7 @@ export class UserCardComponent implements OnInit, OnChanges, AfterViewChecked, A
     this.approvalData = this.usersData
     if (this.approvalData && this.approvalData.length > 0) {
       this.getUserMappedData(this.approvalData)
-      this.approvalSvc.getProfileConfig().then((res: any) => {
-        this.profileData = res && res.profileData
-      })
-      if (this.profileData) {
-        this.getFieldsMappedData(this.approvalData)
-      }
+      this.getFieldsMappedData(this.approvalData)
     }
   }
 
@@ -332,23 +327,27 @@ export class UserCardComponent implements OnInit, OnChanges, AfterViewChecked, A
             }
 
             if (data.user) {
-              if (data.needApprovalList && data.needApprovalList.length === 1) {
+              const professionalDetailsList = data.user.profileDetails && data.user.profileDetails.professionalDetails
+              const professionalDetails = (professionalDetailsList && professionalDetailsList[0]) || {}
+              const currentGroup = professionalDetails.group || ''
+              const currentDesignation = professionalDetails.designation || ''
+              const needApprovalFields = (data.needApprovalList || []).map((f: any) => f.feildName)
+
+              if (this.currentFilter === 'transfers') {
                 data.noneedApprovalList = []
-                if (data.needApprovalList[0].feildName === 'group') {
-                  const obj = {
-                    label: 'Designation',
-                    feildName: 'designation',
-                    value: data.user.profileDetails.professionalDetails[0].designation || '',
-                  }
-                  data.noneedApprovalList.push(obj)
+                if (!needApprovalFields.includes('group') && currentGroup) {
+                  data.noneedApprovalList.push({ label: 'Group', feildName: 'group', value: currentGroup })
                 }
-                if (data.needApprovalList[0].feildName === 'designation') {
-                  const obj = {
-                    label: 'Group',
-                    feildName: 'group',
-                    value: data.user.profileDetails.professionalDetails[0].group || '',
-                  }
-                  data.noneedApprovalList.push(obj)
+                if (!needApprovalFields.includes('designation') && currentDesignation) {
+                  data.noneedApprovalList.push({ label: 'Designation', feildName: 'designation', value: currentDesignation })
+                }
+              } else if (data.needApprovalList && data.needApprovalList.length === 1) {
+                data.noneedApprovalList = []
+                if (data.needApprovalList[0].feildName === 'group' && currentDesignation) {
+                  data.noneedApprovalList.push({ label: 'Designation', feildName: 'designation', value: currentDesignation })
+                }
+                if (data.needApprovalList[0].feildName === 'designation' && currentGroup) {
+                  data.noneedApprovalList.push({ label: 'Group', feildName: 'group', value: currentGroup })
                 }
               }
             }
@@ -362,27 +361,33 @@ export class UserCardComponent implements OnInit, OnChanges, AfterViewChecked, A
     approvalData.forEach((appdata: any) => {
       if (appdata.userWorkflow.wfInfo && appdata.userWorkflow.wfInfo.length > 0) {
         appdata.needApprovalList = []
+        appdata.orgChangeList = []
         appdata.userWorkflow.wfInfo.forEach((wf: any) => {
-          if (typeof wf.updateFieldValues === 'string') {
-            const fields = JSON.parse(wf.updateFieldValues)
-            if (fields.length > 0) {
-              fields.forEach((field: any) => {
-                const labelKey = Object.keys(field.toValue)[0]
+          const fields = this.parseFieldValues(wf.updateFieldValues)
+
+          if (fields && fields.length > 0) {
+            fields.forEach((field: any) => {
+              if (!field.toValue) { return }
+              const labelKey = Object.keys(field.toValue)[0]
+              if (labelKey === 'designation' || labelKey === 'group') {
                 const feildNameObj = labelKey === 'designation' ? 'Designation' : 'Group'
-                if (labelKey === 'designation' || labelKey === 'group') {
-                  appdata.needApprovalList.push(
-                    Object.assign({
-                      wf,
-                      feildName: labelKey,
-                      label: feildNameObj,
-                      value: field.toValue[labelKey],
-                      fieldKey: field.fieldKey,
-                      wfId: wf.wfId,
-                    })
-                  )
-                }
-              })
-            }
+                appdata.needApprovalList.push(
+                  Object.assign({
+                    wf,
+                    feildName: labelKey,
+                    label: feildNameObj,
+                    value: field.toValue[labelKey],
+                    fieldKey: field.fieldKey,
+                    wfId: wf.wfId,
+                  })
+                )
+              } else if (labelKey === 'name') {
+                appdata.orgChangeList.push({
+                  fromValue: field.fromValue && field.fromValue[labelKey] ? field.fromValue[labelKey] : '',
+                  toValue: field.toValue[labelKey],
+                })
+              }
+            })
           }
         })
       }
@@ -872,6 +877,10 @@ export class UserCardComponent implements OnInit, OnChanges, AfterViewChecked, A
     return ''
   }
 
+  trackByIndex(index: number): number {
+    return index
+  }
+
   getUseravatarName(user: any) {
     let name = ''
     if (user && user.profileDetails && user.profileDetails.personalDetails) {
@@ -1084,6 +1093,16 @@ export class UserCardComponent implements OnInit, OnChanges, AfterViewChecked, A
     }
   }
 
+  private parseFieldValues(updateFieldValues: any): any[] {
+    if (Array.isArray(updateFieldValues)) {
+      return updateFieldValues
+    }
+    if (typeof updateFieldValues === 'string') {
+      try { return JSON.parse(updateFieldValues) } catch (_e) { return [] }
+    }
+    return []
+  }
+
   private openSnackbar(primaryMsg: string, duration: number = 5000) {
     this.snackBar.open(primaryMsg, 'X', {
       duration,
@@ -1105,7 +1124,7 @@ export class UserCardComponent implements OnInit, OnChanges, AfterViewChecked, A
       wfId: field.wf.wfId,
       deptName: field.wf.deptName || '',
       serviceName: 'profile',
-      updateFieldValues: JSON.parse(field.wf.updateFieldValues),
+      updateFieldValues: this.parseFieldValues(field.wf.updateFieldValues),
     }
     if (action === 'APPROVE') {
       // const index = this.actionList.indexOf(req.wfId)
@@ -1200,30 +1219,29 @@ export class UserCardComponent implements OnInit, OnChanges, AfterViewChecked, A
 
   onTransferSubmit(panel: any, appData: any) {
 
-    let orgReq = {}
     appData.userWorkflow.wfInfo.forEach((wf: any) => {
-      const fields = JSON.parse(wf.updateFieldValues)
+      const fields = this.parseFieldValues(wf.updateFieldValues)
       if (fields.length > 0) {
-        fields.forEach((field: any) => {
-          const labelKey = Object.keys(field.toValue)[0]
-          if (labelKey === 'name') {
-            orgReq = {
-              action: 'APPROVE',
-              actorUserId: wf.actorUUID,
-              applicationId: wf.applicationId,
-              serviceName: wf.serviceName,
-              state: 'SEND_FOR_APPROVAL',
-              updateFieldValues: fields,
-              userId: wf.userId,
-              wfId: wf.wfId,
-              deptName: wf.deptName,
-            }
-          }
-        })
+        const req = {
+          action: 'APPROVE',
+          comment: '',
+          actorUserId: wf.actorUUID,
+          applicationId: wf.applicationId,
+          serviceName: wf.serviceName,
+          state: 'SEND_FOR_APPROVAL',
+          updateFieldValues: fields,
+          userId: wf.userId,
+          wfId: wf.wfId,
+          deptName: wf.deptName,
+        }
+        const existing = this.actionList.findIndex((x: any) => x.wfId === wf.wfId)
+        if (existing > -1) {
+          this.actionList[existing] = req
+        } else {
+          this.actionList.push(req)
+        }
       }
     })
-
-    this.actionList.push(orgReq)
     const datalength = this.actionList.length
     this.actionList.forEach((req: any, index: any) => {
       if (req.action === 'APPROVE') {
@@ -1334,9 +1352,10 @@ export class UserCardComponent implements OnInit, OnChanges, AfterViewChecked, A
       if (v) {
         let orgReq = {}
         data.userWorkflow.wfInfo.forEach((wf: any) => {
-          const fields = JSON.parse(wf.updateFieldValues)
+          const fields = this.parseFieldValues(wf.updateFieldValues)
           if (fields.length > 0) {
             fields.forEach((field: any) => {
+              if (!field.toValue) { return }
               const labelKey = Object.keys(field.toValue)[0]
               if (labelKey === 'name') {
                 orgReq = {
