@@ -327,8 +327,8 @@ export class UserCardComponent implements OnInit, OnChanges, AfterViewChecked, A
             }
 
             if (data.user) {
-              const professionalDetails = data.user.profileDetails && data.user.profileDetails.professionalDetails
-                ? data.user.profileDetails.professionalDetails[0] : {}
+              const professionalDetailsList = data.user.profileDetails && data.user.profileDetails.professionalDetails
+              const professionalDetails = (professionalDetailsList && professionalDetailsList[0]) || {}
               const currentGroup = professionalDetails.group || ''
               const currentDesignation = professionalDetails.designation || ''
               const needApprovalFields = (data.needApprovalList || []).map((f: any) => f.feildName)
@@ -875,6 +875,10 @@ export class UserCardComponent implements OnInit, OnChanges, AfterViewChecked, A
       return new Date(dateToBeConverted)
     }
     return ''
+  }
+
+  trackByIndex(index: number): number {
+    return index
   }
 
   getUseravatarName(user: any) {

@@ -272,15 +272,22 @@ describe('UserCardComponent', () => {
 	})
 
 	it('should handle onEditUser', () => {
-		const mockUser = { userId: 'user123' }
-		const mockPanel = { open: jest.fn() }
+		jest.useFakeTimers()
+		try {
+			// Pre-populate designationsMeta so onEditUser takes the sync else-branch
+			// (avoiding the loadDesignations Promise that would defer the setTimeout).
+			component.designationsMeta = [{ name: 'Developer' }]
+			const mockUser = { userId: 'user123' }
+			const mockPanel = { open: jest.fn() }
 
-		component.onEditUser(mockUser, mockPanel)
+			component.onEditUser(mockUser, mockPanel)
 
-		expect(mockUsersService.getUserById).toHaveBeenCalledWith('user123')
-		setTimeout(() => {
+			expect(mockUsersService.getUserById).toHaveBeenCalledWith('user123')
+			jest.runAllTimers()
 			expect(mockPanel.open).toHaveBeenCalled()
-		}, 0)
+		} finally {
+			jest.useRealTimers()
+		}
 	})
 
 	it('should get user avatar name', () => {
@@ -317,6 +324,8 @@ describe('UserCardComponent', () => {
 		const mockPanel = { close: jest.fn() }
 		component.updateUserDataForm = {
 			valid: true,
+			value: { roles: [] },
+			reset: jest.fn(),
 			controls: {
 				dob: { value: new Date('1990-01-01') },
 				domicileMedium: { value: 'English' },
@@ -337,17 +346,15 @@ describe('UserCardComponent', () => {
 		// Execute
 		component.onSubmit(component.updateUserDataForm, mockUser, mockPanel)
 
-		// Verify
+		// Verify — all mocks return of(...) so subscriptions resolve synchronously
 		expect(mockUsersService.updateUserDetails).toHaveBeenCalled()
-		setTimeout(() => {
-			expect(mockPanel.close).toHaveBeenCalled()
-			expect(updateSpy).toHaveBeenCalled()
-			expect(mockSnackBar.open).toHaveBeenCalledWith(
-				'User updated Successfully, updated data will be reflecting in sometime.',
-				'X',
-				expect.any(Object)
-			)
-		}, 0)
+		expect(mockPanel.close).toHaveBeenCalled()
+		expect(updateSpy).toHaveBeenCalled()
+		expect(mockSnackBar.open).toHaveBeenCalledWith(
+			'User updated Successfully, updated data will be reflecting in sometime.',
+			'X',
+			expect.any(Object)
+		)
 	})
 
 	it('should handle approvals submission', () => {
@@ -409,10 +416,8 @@ describe('UserCardComponent', () => {
 				roles: ['CONTENT_CREATOR', 'MENTOR']
 			}
 		})
-
-		setTimeout(() => {
-			expect(mockSnackBar.open).toHaveBeenCalledWith('User Assigned as Mentor Successfully')
-		}, 0)
+		// addUserToRole returns of(...) so the subscribe callback resolves synchronously
+		expect(mockSnackBar.open).toHaveBeenCalledWith('User Assigned as Mentor Successfully')
 	})
 
 	it('should detect if user has mentor role', () => {
