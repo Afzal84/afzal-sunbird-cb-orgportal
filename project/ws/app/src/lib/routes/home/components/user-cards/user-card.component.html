@@ -772,7 +772,7 @@
                       <mat-icon class="nonverified-icon margin-left-s"
                         *ngIf="field.action === 'REJECT'">cancel</mat-icon>
                     </span>
-                    <div class="flex flex-1" *ngIf="currentFilter !== 'transfers'">
+                    <div class="flex flex-1">
                       <mat-radio-group aria-label="Select an option" name="approveGroup" formControlName="approveGroup"
                         class="mat-caption">
                         <mat-radio-button value="approvegroup" class="margin-right-s"
@@ -798,7 +798,7 @@
                       <mat-icon class="nonverified-icon margin-left-s"
                         *ngIf="field.action === 'REJECT'">cancel</mat-icon>
                     </span>
-                    <div class="flex flex-1" *ngIf="currentFilter !== 'transfers'">
+                    <div class="flex flex-1">
                       <mat-radio-group aria-label="Select an option" name="approveDesignation"
                         formControlName="approveDesignation" class="mat-caption">
                         <mat-radio-button value="approvedesg" class="margin-right-s"
@@ -942,7 +942,7 @@
           <div class="flex flex-row margin-top-l">
             <button mat-raised-button type="submit" (click)="confirmApproval(approvalconfirm, panel, appData)"
               class="margin-right-m btn-success btn-responsive successbtn"
-              [disabled]="currentFilter !== 'transfers' && appData?.needApprovalList?.length !== actionList?.length">
+              [disabled]="appData?.needApprovalList?.length !== actionList?.length">
               <span class="text-white">
                 {{currentFilter === 'transfers' ? 'Approve': 'Update'}}
               </span>
