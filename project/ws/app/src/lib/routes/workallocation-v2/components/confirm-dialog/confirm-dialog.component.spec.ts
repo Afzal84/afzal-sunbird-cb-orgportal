@@ -38,6 +38,11 @@ describe('ConfirmDialogComponent', () => {
     expect(component).toBeTruthy()
   })
 
+  it('keeps the injected certificate confirmation data available to the dialog', () => {
+    expect(component.dialgData).toBe(data)
+    expect(component.dialgData.isCertificateConfirmation).toBe(true)
+  })
+
   it('renders the certificate-specific native actions', () => {
     expect(fixture.nativeElement.querySelector('.certificate-warning-icon').textContent.trim()).toBe('error_outline')
     expect(fixture.nativeElement.querySelector('.certificate-proceed-button').textContent.trim()).toBe('Proceed')
