@@ -6,6 +6,7 @@ import { TrainingPlanContent } from '../../models/training-plan.model'
 import { ActivatedRoute } from '@angular/router'
 import { TrainingPlanDataSharingService } from '../../services/training-plan-data-share.service'
 import { AccessControlComponent, NsAccessControlConfig } from '@sunbird-cb/access-settings'
+import { MatTabGroup } from '@angular/material/tabs'
 @Component({
   selector: 'ws-app-stepper',
   templateUrl: './stepper.component.html',
@@ -34,7 +35,9 @@ export class StepperComponent implements OnInit, OnChanges, AfterViewInit {
   tempSavedAccessControl: any
 
   @ViewChild(AccessControlComponent) private accessControlRef?: AccessControlComponent
+  @ViewChild('tabGroup') private tabGroup?: MatTabGroup
   private savedGroupSnapshots = new Map<string, string>()
+  private isValidatingAccessControlNavigation = false
 
   constructor(
     private route: ActivatedRoute,
@@ -104,6 +107,22 @@ export class StepperComponent implements OnInit, OnChanges, AfterViewInit {
   }
 
   tabSelected(_event: any) {
+    const previousIndex = this.tabIndexValue
+
+    // A tab-header click used to select the timeline before the access-control step had a chance
+    // to validate its reusable groups. Keep the current tab selected and send this transition
+    // through the same validator used by the breadcrumb's Next button.
+    if (previousIndex === 2 && _event.index === 3) {
+      this.tabIndexValue = previousIndex
+      if (this.tabGroup && this.tabGroup.selectedIndex !== previousIndex) {
+        this.tabGroup.selectedIndex = previousIndex
+      }
+      // Material emits selectedTabChange while it is still completing its own index update.
+      // Validate on the next turn, after Step 3 has been restored.
+      setTimeout(() => void this.saveAccessControlThenMoveOn(), 0)
+      return
+    }
+
     this.tabIndexValue = _event.index
     const tempData = _event.tab.textLabel
     this.selectedTabType.emit(tempData)
@@ -188,12 +207,22 @@ export class StepperComponent implements OnInit, OnChanges, AfterViewInit {
     this.addAccessSettingDisable = false
   }
 
-
   private async saveAccessControlThenMoveOn() {
+    if (!this.accessControlRef || this.isValidatingAccessControlNavigation) {
+      return
+    }
+    this.isValidatingAccessControlNavigation = true
+    try {
+      await this.validateAccessControlThenMoveOn()
+    } finally {
+      this.isValidatingAccessControlNavigation = false
+    }
+  }
+
+  private async validateAccessControlThenMoveOn() {
     if (!this.accessControlRef) {
       return
     }
-
     const payload = await this.accessControlRef.processRequestCreation()
     const groups = payload?.accessControl?.userGroups || []
     if (!groups.length || groups.length !== (this.accessControlRef.userGroup?.length || 0)) {

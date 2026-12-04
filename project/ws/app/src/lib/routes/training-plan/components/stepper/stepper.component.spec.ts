@@ -30,9 +30,11 @@ describe('StepperComponent', () => {
     }
 
     const saveAndMoveOn = () => (component as any).saveAccessControlThenMoveOn()
+    const tabEvent = (index: number, textLabel: string) => ({ index, tab: { textLabel } })
 
     beforeEach(() => {
         jest.useFakeTimers()
+        accessControlRef = undefined
         route = { snapshot: { data: {} } }
         tpdsSvc = {
             trainingPlanStepperData: {},
@@ -145,6 +147,18 @@ describe('StepperComponent', () => {
             expect(component.tempSavedAccessControl.version).toBe(4)
         })
 
+        it('should allow navigation with an existing saved user group reused by the plan', async () => {
+            const group = savedGroup()
+            tpdsSvc.trainingPlanStepperData.accessControl = { userGroups: [group], version: 1 }
+            component.ngOnInit()
+            withAccessControl([group])
+
+            await saveAndMoveOn()
+
+            expect(component.tabIndexValue).toBe(3)
+            expect(accessControlRef.callSnackbar).not.toHaveBeenCalled()
+        })
+
         it('should run when the plan asks to save and continue', async () => {
             component.ngOnInit()
             withAccessControl([savedGroup()])
@@ -155,6 +169,105 @@ describe('StepperComponent', () => {
 
             expect(accessControlRef.processRequestCreation).toHaveBeenCalled()
             expect(component.tabIndexValue).toBe(3)
+        })
+
+        it('should keep breadcrumb navigation on access settings when a group save failed', async () => {
+            component.ngOnInit()
+            component.tabIndexValue = 2
+            withAccessControl([savedGroup({ userGroupId: '', userGroupName: 'User Group 1' })])
+
+            tpdsSvc.saveAccessControlAndContinue.next()
+            await Promise.resolve()
+            await Promise.resolve()
+
+            expect(component.tabIndexValue).toBe(2)
+            expect(accessControlRef.callSnackbar).toHaveBeenCalledWith(
+                'Please save the user group "User Group 1" before continuing.', 'error')
+        })
+
+        it('should ignore another navigation attempt while validation is pending', async () => {
+            let resolveRequest: any
+            const request = new Promise(resolve => { resolveRequest = resolve })
+            withAccessControl([savedGroup({ userGroupId: '' })])
+            accessControlRef.processRequestCreation.mockReturnValue(request)
+
+            const firstAttempt = saveAndMoveOn()
+            await saveAndMoveOn()
+
+            expect(accessControlRef.processRequestCreation).toHaveBeenCalledTimes(1)
+            resolveRequest({ accessControl: { userGroups: [savedGroup({ userGroupId: '' })] } })
+            await firstAttempt
+            expect(accessControlRef.callSnackbar).toHaveBeenCalledTimes(1)
+        })
+    })
+
+    describe('tabSelected', () => {
+        let tabGroup: any
+
+        beforeEach(() => {
+            component.tabIndexValue = 2
+            tabGroup = { selectedIndex: 3 }
+            ;(component as any).tabGroup = tabGroup
+        })
+
+        it('should validate and block a direct timeline tab click for an unsaved group', async () => {
+            withAccessControl([savedGroup({ userGroupId: '', userGroupName: 'User Group 1' })])
+            const emitted = jest.spyOn(component.selectedTabType, 'emit')
+
+            component.tabSelected(tabEvent(3, 'addTimeline'))
+            jest.runOnlyPendingTimers()
+            await Promise.resolve()
+            await Promise.resolve()
+
+            expect(tabGroup.selectedIndex).toBe(2)
+            expect(component.tabIndexValue).toBe(2)
+            expect(emitted).not.toHaveBeenCalled()
+            expect(accessControlRef.callSnackbar).toHaveBeenCalledWith(
+                'Please save the user group "User Group 1" before continuing.', 'error')
+        })
+
+        it('should allow a direct timeline tab click after every group is saved', async () => {
+            const groups = [savedGroup(), savedGroup({ userGroupId: 'ug-2', userGroupName: 'Group 2' })]
+            ;(component as any).rememberSavedGroups(groups)
+            withAccessControl(groups)
+
+            component.tabSelected(tabEvent(3, 'addTimeline'))
+            jest.runOnlyPendingTimers()
+            await Promise.resolve()
+            await Promise.resolve()
+
+            expect(component.tabIndexValue).toBe(3)
+            expect(accessControlRef.callSnackbar).not.toHaveBeenCalled()
+        })
+
+        it('should schedule only one validation for repeated direct timeline clicks', () => {
+            withAccessControl([savedGroup({ userGroupId: '' })])
+
+            component.tabSelected(tabEvent(3, 'addTimeline'))
+            component.tabSelected(tabEvent(3, 'addTimeline'))
+            jest.runOnlyPendingTimers()
+
+            expect(accessControlRef.processRequestCreation).toHaveBeenCalledTimes(1)
+        })
+
+        it('should preserve backward navigation from access settings', () => {
+            const emitted = jest.spyOn(component.selectedTabType, 'emit')
+
+            component.tabSelected(tabEvent(1, 'addContent'))
+
+            expect(component.tabIndexValue).toBe(1)
+            expect(emitted).toHaveBeenCalledWith('addContent')
+        })
+
+        it('should preserve navigation between the earlier steps', () => {
+            component.tabIndexValue = 1
+            const emitted = jest.spyOn(component.selectedTabType, 'emit')
+
+            component.tabSelected(tabEvent(2, 'addAccessSettings'))
+
+            expect(component.tabIndexValue).toBe(2)
+            expect(emitted).toHaveBeenCalledWith('addAccessSettings')
+            expect(accessControlRef).toBeUndefined()
         })
     })
 })
