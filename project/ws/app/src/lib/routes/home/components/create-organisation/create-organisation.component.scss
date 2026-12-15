@@ -214,3 +214,12 @@
 :host ::ng-deep .nav-container {
   z-index: 10 !important;
 }
+
+.error-msg {
+  color: #f44336;
+  font-size: 12px;
+}
+
+.mat-btn-flat[disabled] {
+  opacity: 0.6;
+}

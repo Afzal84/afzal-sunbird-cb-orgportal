@@ -5,15 +5,16 @@ import { OrgHierarchyService } from '../../../services/org-hierarchy.service'
 import { GlobalEventsService } from '../../../../../../../../../../src/app/services/global-events.service'
 
 @Component({
-    selector: 'ws-app-bulk-upload-org',
-    templateUrl: './bulk-upload-org.component.html',
-    styleUrls: ['./bulk-upload-org.component.scss'],
-    standalone: false
+  selector: 'ws-app-bulk-upload-org',
+  templateUrl: './bulk-upload-org.component.html',
+  styleUrls: ['./bulk-upload-org.component.scss'],
+  standalone: false
 })
 export class BulkUploadOrgComponent implements OnInit {
 
   bulkUploadConfig!: any
   lastUploadList!: any[]
+  maxFileSizeBytes = 100 * 1024 * 1024
 
   constructor(
     public dialogRef: MatDialogRef<BulkUploadOrgComponent>,
@@ -69,9 +70,9 @@ export class BulkUploadOrgComponent implements OnInit {
         return
       }
 
-      // Check file size (limit to 5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        this.showMessage('File size should not exceed 5MB')
+      // Check file size (limit to 100MB)
+      if (file.size > this.maxFileSizeBytes) {
+        this.showMessage('File size should not exceed 100MB')
         return
       }
       this.uploadExcelFile(file)

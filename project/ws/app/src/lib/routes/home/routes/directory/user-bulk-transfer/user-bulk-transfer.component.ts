@@ -32,6 +32,8 @@ export class UserBulkTransferComponent implements OnInit, AfterViewInit, OnDestr
   rootOrgId: any
 
   showFileError = false
+  maxFileSizeBytes = 10 * 1024 * 1024
+  fileSizeErrorMsg = 'File size exceeds the maximum limit of 10 MB. Please upload a smaller file.'
   public fileName: any
   fileSelected!: any
   userProfile: any
@@ -142,6 +144,12 @@ export class UserBulkTransferComponent implements OnInit, AfterViewInit, OnDestr
       const file: File = fileList[0]
       this.fileName = file.name
       this.fileSelected = file
+      if (file.size > this.maxFileSizeBytes) {
+        this.fileName = ''
+        this.fileSelected = ''
+        this.matSnackBar.open(this.fileSizeErrorMsg)
+        return
+      }
       if (this.fileService.validateFile(this.fileName, ['xlsx'])) {
         this.sendOTP()
         // this.verifyOTP(this.userProfile.email ? 'email' : 'phone')
@@ -189,8 +197,16 @@ export class UserBulkTransferComponent implements OnInit, AfterViewInit, OnDestr
             this.getBulkStatusList()
             // tslint:disable-next-line
           }, (_err: HttpErrorResponse) => {
+            if (this.fileUploadDialogInstance) {
+              this.fileUploadDialogInstance.close()
+            }
             if (!_err.ok) {
-              this.matSnackBar.open('Uploading CSV file failed due to some error, please try again later!')
+              const serverMsg = String(_.get(_err, 'error.message') || _.get(_err, 'error.params.errmsg') || '')
+              if (_err.status === 413 || /size limit/i.test(serverMsg)) {
+                this.matSnackBar.open(this.fileSizeErrorMsg)
+              } else {
+                this.matSnackBar.open('Uploading CSV file failed due to some error, please try again later!')
+              }
             }
           })
       }

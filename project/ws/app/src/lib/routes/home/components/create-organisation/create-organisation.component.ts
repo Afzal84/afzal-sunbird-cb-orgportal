@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Input, OnDestroy, OnInit, Output } from '@angular/core'
+import { Component, EventEmitter, Input, OnChanges, OnDestroy, OnInit, Output, SimpleChanges } from '@angular/core'
 import { AbstractControl, FormBuilder, FormControl, FormGroup, Validators } from '@angular/forms'
 import { MatSnackBar } from '@angular/material/snack-bar'
 import { ActivatedRoute } from '@angular/router'
@@ -15,7 +15,7 @@ import { ConfigurationsService } from '@sunbird-cb/utils-v2'
   styleUrls: ['./create-organisation.component.scss'],
   standalone: false
 })
-export class CreateOrganisationComponent implements OnInit, OnDestroy {
+export class CreateOrganisationComponent implements OnInit, OnChanges, OnDestroy {
 
   @Input() rowData: any
   @Input() orgList: any[] = []
@@ -40,6 +40,7 @@ export class CreateOrganisationComponent implements OnInit, OnDestroy {
   maxFileSize = 5  // In MB
   loggedInUserId = ""
   isLoading = false
+  logoTouched = false
   filteredStates: any[] = []
   filteredMinistry: any[] = []
   heirarchyObject: any
@@ -85,22 +86,27 @@ export class CreateOrganisationComponent implements OnInit, OnDestroy {
     this.organizationNameList = this.orgList.map(org => org.organisation.trim().toLowerCase())
     this.checkState()
   }
+  ngOnChanges(changes: SimpleChanges): void {
+    // the states list can arrive after the panel is created, so re-evaluate once it is available
+    if (changes['dropdownList'] && !changes['dropdownList'].firstChange && this.organisationForm) {
+      this.checkState()
+    }
+  }
+
   checkState() {
     this.statesList = _.get(this.dropdownList, 'statesList', [])
     const userOrgName = _.get(this.configService, 'unMappedUser.rootOrg', null)
 
-    if (userOrgName && userOrgName.isState) {
+    if (userOrgName && userOrgName.isState && this.openMode === 'createNew') {
       this.isStateLogin = userOrgName.isState
       this.stateName = userOrgName.channel
-      const findOrgDetails = (org: string) => {
-        const result = _.find(this.statesList, { orgName: org })
-        return result ? { orgName: result.orgName, mapId: result.mapId } : null
-      }
-      const orgDetails = findOrgDetails(this.stateName)
-      if (orgDetails && orgDetails?.mapId && orgDetails?.orgName) {
+      const stateKey = _.toLower(_.trim(this.stateName))
+      const matchedState = _.find(this.statesList, (state: any) => _.toLower(_.trim(state.orgName)) === stateKey)
+      if (matchedState && matchedState.mapId && matchedState.orgName) {
+        this.stateName = matchedState.orgName
         // Setting form values for organization
         this.organisationForm.controls['category'].setValue('state')
-        this.organisationForm.controls['state'].setValue(orgDetails.orgName)
+        this.organisationForm.controls['state'].setValue(matchedState)
         // Fetching organization details
         this.getOrganization(this.stateName, 'state')
         this.disableStateBlock = true
@@ -137,17 +143,37 @@ export class CreateOrganisationComponent implements OnInit, OnDestroy {
       organisationName: new FormControl(_.get(this.rowData, 'organisation', ''),
         [
           Validators.required,
+          this.noBlankValidator,
           Validators.maxLength(100),
           Validators.pattern(this.ORG_NAME_PATTERN)
         ]),
       category: new FormControl('ministry', [Validators.required]),
       state: new FormControl(_.get(this.rowData, 'state', '')),
       ministry: new FormControl(this.ministriesList.find((ministry: any) => ministry?.sbOrgId === this.loggedInUserOrg) || ''),
-      description: new FormControl(_.get(this.rowData, 'description', ''), [Validators.required, Validators.maxLength(1000)])
+      description: new FormControl(_.get(this.rowData, 'description', ''), [Validators.required, this.noBlankValidator, Validators.maxLength(1000)])
     })
     this.organisationForm.controls['ministry'].disable()
     this.selectedLogo = this.rowData?.logo || ''
     this.valueChangeEvents()
+  }
+
+  /** Treats whitespace-only values as empty so mandatory fields cannot be satisfied with spaces */
+  noBlankValidator(control: AbstractControl) {
+    const value = control.value
+    return typeof value === 'string' && value.length > 0 && value.trim().length === 0 ? { required: true } : null
+  }
+
+  /** True when every mandatory field of the create/edit form has a value */
+  get isMandatoryFilled(): boolean {
+    return !this.organisationForm.invalid && !!this.selectedLogo
+  }
+
+  removeLogo() {
+    this.selectedLogo = null
+    this.selectedLogoName = ''
+    this.selectedLogoFile = null
+    this.uploadedLogoResponse = undefined as any
+    this.logoTouched = true
   }
 
   createDuplicateOrgNameValidator(organizationNameList: string[]) {
@@ -235,6 +261,11 @@ export class CreateOrganisationComponent implements OnInit, OnDestroy {
   }
 
   onSubmitCreateOrganization() {
+    if (this.isLoading || !this.isMandatoryFilled) {
+      this.organisationForm.markAllAsTouched()
+      this.logoTouched = true
+      return
+    }
     let payload: any = {
       orgName: this.controls['organisationName']?.value || "",
       channel: this.controls['organisationName']?.value || "",
@@ -322,6 +353,7 @@ export class CreateOrganisationComponent implements OnInit, OnDestroy {
   uploadLogo(event: Event) {
     const input = event.target as HTMLInputElement
     this.isLoading = true
+    this.logoTouched = true
     if (input.files?.length) {
       this.selectedLogoFile = input.files[0]
       this.selectedLogoName = this.selectedLogoFile.name
@@ -329,11 +361,15 @@ export class CreateOrganisationComponent implements OnInit, OnDestroy {
 
       if (!this.validFileTypes.includes(this.selectedLogoFile.type)) {
         this.snackBar.open('Invalid file type', 'X', { panelClass: ['error'] })
+        this.selectedLogoName = ''
+        this.isLoading = false
         return
       }
 
       if (this.selectedLogoFile.size > maxFileSize) {
         this.snackBar.open(`File size exceeds ${this.maxFileSize} MB. Please select a smaller file.`, 'X', { panelClass: ['error'] })
+        this.selectedLogoName = ''
+        this.isLoading = false
         return
       }
       this.uploadOrganizationLogo()
