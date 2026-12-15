@@ -248,6 +248,23 @@ describe('UserBulkTransferComponent', () => {
       expect(component.showFileError).toBe(false)
     })
 
+    it('should block a file over 10 MB without sending an OTP (KB-16606)', () => {
+      const sendSpy = jest.spyOn(component, 'sendOTP').mockImplementation(() => undefined)
+      const file: any = { name: 'users.xlsx', size: 10 * 1024 * 1024 + 1 }
+      component.handleOnFileChange({ target: { files: [file] } })
+      expect(sendSpy).not.toHaveBeenCalled()
+      expect(component.fileName).toBe('')
+      expect(component.fileSelected).toBe('')
+      expect(matSnackBar.open).toHaveBeenCalledWith(component.fileSizeErrorMsg)
+    })
+
+    it('should accept a file of exactly 10 MB (KB-16606)', () => {
+      const sendSpy = jest.spyOn(component, 'sendOTP').mockImplementation(() => undefined)
+      component.handleOnFileChange({ target: { files: [{ name: 'users.xlsx', size: 10 * 1024 * 1024 }] } })
+      expect(sendSpy).toHaveBeenCalled()
+      expect(matSnackBar.open).not.toHaveBeenCalled()
+    })
+
     it('should flag an invalid file', () => {
       const sendSpy = jest.spyOn(component, 'sendOTP').mockImplementation(() => undefined)
       fileService.validateFile.mockReturnValue(false)
@@ -336,6 +353,31 @@ describe('UserBulkTransferComponent', () => {
       fileService.uploadBulkUserTransfer.mockReturnValue(throwError(() => ({ ok: false })))
       component.uploadCSVFile()
       expect(matSnackBar.open).toHaveBeenCalledWith('Uploading CSV file failed due to some error, please try again later!')
+    })
+
+    it('should close the progress dialog when the upload fails (KB-16606)', () => {
+      fileService.uploadBulkUserTransfer.mockReturnValue(throwError(() => ({ ok: false })))
+      component.uploadCSVFile()
+      expect(fileDialogInstance.close).toHaveBeenCalled()
+    })
+
+    it('should show the size message for an HTTP 413 (KB-16606)', () => {
+      fileService.uploadBulkUserTransfer.mockReturnValue(throwError(() => ({ ok: false, status: 413 })))
+      component.uploadCSVFile()
+      expect(matSnackBar.open).toHaveBeenCalledWith(component.fileSizeErrorMsg)
+    })
+
+    it('should show the size message when the server reports a size limit (KB-16606)', () => {
+      fileService.uploadBulkUserTransfer.mockReturnValue(
+        throwError(() => ({ ok: false, status: 400, error: { message: 'Request exceeds the Size Limit' } })))
+      component.uploadCSVFile()
+      expect(matSnackBar.open).toHaveBeenCalledWith(component.fileSizeErrorMsg)
+    })
+
+    it('should not fail when there is no progress dialog on error (KB-16606)', () => {
+      component.fileUploadDialogInstance = undefined
+      fileService.uploadBulkUserTransfer.mockReturnValue(throwError(() => ({ ok: false })))
+      expect(() => component.uploadCSVFile()).not.toThrow()
     })
 
     it('should not show a snackbar when the upload error is ok', () => {
