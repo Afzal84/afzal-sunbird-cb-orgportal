@@ -38,9 +38,9 @@ describe('OrgHierarchyService', () => {
       expect(http.post).toHaveBeenCalledWith('apis/proxies/v8/org/framework/v1/create?masterFrameworkName=fw&orgId=org1', {})
     })
 
-    it('downloadFileLog should get the file log', () => {
+    it('downloadFileLog should get the file log as a blob', () => {
       service.downloadFileLog('log.xlsx')
-      expect(http.get).toHaveBeenCalledWith('/apis/proxies/v8/organisation/v1/hierarchy/download/file/log.xlsx')
+      expect(http.get).toHaveBeenCalledWith('/apis/proxies/v8/organisation/v1/hierarchy/download/file/log.xlsx', { responseType: 'blob' })
     })
 
     it('getOrgReadData should post the read request', () => {

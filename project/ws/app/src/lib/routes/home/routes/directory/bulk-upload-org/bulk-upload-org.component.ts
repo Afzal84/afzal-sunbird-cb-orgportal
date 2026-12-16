@@ -144,15 +144,19 @@ export class BulkUploadOrgComponent implements OnInit {
     if (item && item.fileName) {
       this.loaderService.setLoaderState(true)
       this.orgHieService.downloadFileLog(item.fileName).subscribe(
-        (res: any) => {
+        (res: Blob) => {
           this.loaderService.setLoaderState(false)
-          const blob = new Blob([res], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
+          const blob = res && res.type
+            ? res
+            : new Blob([res], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
           const url = window.URL.createObjectURL(blob)
           const a = document.createElement('a')
           a.href = url
           a.download = item.fileName
+          document.body.appendChild(a)
           a.click()
-          window.URL.revokeObjectURL(url)
+          document.body.removeChild(a)
+          setTimeout(() => window.URL.revokeObjectURL(url))
         },
         (_err: any) => {
           this.loaderService.setLoaderState(false)
