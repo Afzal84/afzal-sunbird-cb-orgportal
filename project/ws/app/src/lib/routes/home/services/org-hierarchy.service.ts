@@ -53,8 +53,9 @@ export class OrgHierarchyService {
     )
   }
 
-  downloadFileLog(fileName: string): Observable<any> {
-    return this.http.get(`${API_END_POINTS.DOWNLOAD_FILE_LOG}${fileName}`)
+  /** binary file: must be read as a blob, otherwise HttpClient fails parsing it as JSON */
+  downloadFileLog(fileName: string): Observable<Blob> {
+    return this.http.get(`${API_END_POINTS.DOWNLOAD_FILE_LOG}${encodeURIComponent(fileName)}`, { responseType: 'blob' })
   }
 
   /** GET /org/v2/hierarchy/bulk/link/{rootOrgId}/sample: sample bulk link file of the L0 org */
