@@ -70,7 +70,7 @@
         </div>
         <ng-container *ngIf="totalTransfersRecords > 0">
           <ws-widget-user-card [currentFilter]="currentFilter" [usersData]="transfersData" [isApprovals]="true"
-            [totalRecords]="totalTransfersRecords" [tabChangeIndex]="pageIndex"
+            [totalRecords]="totalTransfersRecords" [tabChangeIndex]="pageIndex" [deptName]="departName"
             (searchByEnterKey)="onEnterkySearch($event)" (disableButton)="showButton()"
             (paginationData)="onPaginateChange($event)" (updateList)="fetchTransfers()"
             [resetPagination]="resetPagination"></ws-widget-user-card>

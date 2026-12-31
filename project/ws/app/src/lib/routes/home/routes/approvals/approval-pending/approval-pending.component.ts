@@ -5,8 +5,7 @@ import { MatDialog } from '@angular/material/dialog'
 import { PageEvent } from '@angular/material/paginator'
 import { MatSnackBar } from '@angular/material/snack-bar'
 import { EventService } from '@sunbird-cb/utils-v2'
-import { forkJoin, of, Subscription } from 'rxjs'
-import { catchError, map, switchMap } from 'rxjs/operators'
+import { Subscription } from 'rxjs'
 
 /* tslint:disable */
 import * as _ from 'lodash'
@@ -282,9 +281,7 @@ export class ApprovalPendingComponent implements OnInit, OnDestroy {
 
       localStorage.setItem('transferOffset', req.offset)
       this.transfersSub?.unsubscribe() // a late older response must not overwrite the newer one
-      this.transfersSub = this.apprService.getApprovalsList(req).pipe(
-        switchMap(res => this.addProfileRequests(req, res))
-      ).subscribe(res => {
+      this.transfersSub = this.apprService.getApprovalsList(req).subscribe(res => {
         if (res && res.result) {
           this.loaderService.changeLoaderState(false)
           this.totalTransfersRecords = res.result.count
@@ -328,41 +325,6 @@ export class ApprovalPendingComponent implements OnInit, OnDestroy {
     } else {
       this.snackbar.open('Please connect to your SPV admin, to update MDO name.')
     }
-  }
-
-  /** Adds the Group/Designation requests of the listed transfer users, card needs them for Approve/Reject */
-  private addProfileRequests(req: any, res: any) {
-    const transfers = res?.result?.data || []
-    if (this.currentFilter !== 'transfers' || !transfers.length) {
-      return of(res)
-    }
-    const lookup = (query: string, limit: number) => this.apprService.getApprovalsList({
-      ...req,
-      query,
-      limit,
-      requestType: ['ORG_TRANSFER', 'GROUP_CHANGE', 'DESIGNATION_CHANGE'],
-      offset: 0,
-    })
-    // returns the users which are not available in the response
-    const merge = (users: any[], all: any) => users.filter((user: any) => {
-      const match = all?.result?.data?.find((u: any) => u.userInfo?.wid === user.userInfo?.wid)
-      user.wfInfo = _.uniqBy([...(user.wfInfo || []), ...(match?.wfInfo || [])], 'wfId')
-      return !match
-    })
-    // one call for the whole page, limit covers all the pending users of both the tabs
-    const limitAll = Math.max(100, (Number(res.result.count) || 0) + (Number(this.totalProfileVerificationRecords) || 0))
-
-    return lookup(req.query, limitAll).pipe(
-      switchMap(all => {
-        const missing = merge(transfers, all)
-        // only when the API did not return everyone, no user id filter in API so search by name
-        return missing.length ? forkJoin(missing.map((user: any) =>
-          lookup((user.userInfo?.first_name || '').trim().split(' ')[0], 100).pipe(map(one => merge([user], one)))
-        )) : of([])
-      }),
-      catchError(() => of(this.openSnackbar('Unable to load group/designation requests'))),
-      map(() => res)
-    )
   }
 
   getSortOrder(query: any) {
